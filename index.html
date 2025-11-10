@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Harsh Dubey — Interactive Resume Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --paper: #121833;
+      --muted: #8ea0b7;
+      --text: #e7edf7;
+      --accent: #5b8cff;   /* primary */
+      --accent-2: #22c55e; /* secondary */
+      --accent-3: #f59e0b; /* highlight */
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --ring: rgba(91, 140, 255, 0.35);
+      --card: rgba(255,255,255,0.04);
+      --chip: rgba(255,255,255,0.08);
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    [data-theme="light"] {
+      --bg: #f6f8fb;
+      --paper: #ffffff;
+      --muted: #5b6575;
+      --text: #0f172a;
+      --accent: #1d4ed8;
+      --accent-2: #16a34a;
+      --accent-3: #d97706;
+      --card: rgba(0,0,0,0.04);
+      --chip: rgba(0,0,0,0.06);
+      --ring: rgba(29, 78, 216, 0.25);
+      --shadow: 0 10px 30px rgba(8,15,35,.08);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 20% -10%, rgba(91,140,255,.15), transparent),
+                  radial-gradient(1200px 800px at 120% 10%, rgba(34,197,94,.12), transparent), var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .wrap {
+      max-width: 1200px;
+      margin: 32px auto;
+      padding: 0 20px 40px;
+    }
+
+    /* Header */
+    .header {
+      position: sticky;
+      top: 0; z-index: 20;
+      backdrop-filter: saturate(150%) blur(10px);
+      background: linear-gradient(to bottom, rgba(0,0,0,.2), transparent);
+      padding: 16px 20px;
+    }
+    .nav {
+      max-width: 1200px; margin: 0 auto;
+      display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center;
+    }
+    .brand { display:flex; align-items:center; gap:12px; font-weight: 700; letter-spacing:.2px; }
+    .logo { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display:grid; place-items:center; color:#fff; box-shadow: var(--shadow); }
+    .pill {
+      display:inline-flex; align-items:center; gap:8px; padding:10px 14px; border-radius: 999px; background: var(--chip); border: 1px solid rgba(255,255,255,.08);
+    }
+    .btn { cursor:pointer; user-select:none; }
+    .btn.primary { background: linear-gradient(135deg, var(--accent), #7aa3ff); color:#fff; border:0; }
+    .btn.ghost { background: var(--chip); border: 1px solid rgba(255,255,255,.06); }
+    .btn, .chip { font-weight:600; }
+
+    /* Hero */
+    .hero { display:grid; grid-template-columns: 1.2fr .8fr; gap: 20px; }
+    .card { background: linear-gradient(180deg, rgba(255,255,255,.06), transparent), var(--card); border: 1px solid rgba(255,255,255,.08); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+    .hero .card { min-height: 220px; }
+    .title-xl { font-size: clamp(28px, 3.6vw, 44px); margin: 0 0 6px; letter-spacing: .2px; }
+    .subtitle { color: var(--muted); margin-top: 4px; }
+    .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+    .chip { background: var(--chip); border: 1px solid rgba(255,255,255,.08); border-radius: 999px; padding: 6px 10px; font-size: 12px; }
+
+    /* Grid */
+    .grid { display:grid; gap: 20px; grid-template-columns: repeat(12, 1fr); }
+    .col-4 { grid-column: span 4; }
+    .col-6 { grid-column: span 6; }
+    .col-8 { grid-column: span 8; }
+    .col-12 { grid-column: span 12; }
+
+    /* KPI */
+    .kpis { display:grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .kpi { padding: 16px; border-radius: 16px; background: linear-gradient(180deg, rgba(91,140,255,.08), transparent), var(--card); border:1px solid rgba(255,255,255,.08); }
+    .kpi h3 { margin:0; font-size: 14px; color: var(--muted); font-weight:600; }
+    .kpi .num { font-size: 28px; font-weight: 800; margin-top: 6px; }
+    .kpi .trend { font-size: 12px; margin-top: 6px; }
+
+    /* Section */
+    .section-title { display:flex; align-items:center; justify-content:space-between; margin: 6px 0 12px; }
+    .section-title h2 { margin:0; font-size: 18px; letter-spacing:.3px; }
+
+    /* Timeline */
+    .timeline { position: relative; padding-left: 18px; }
+    .timeline::before { content:""; position:absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: linear-gradient(var(--accent), transparent); border-radius: 2px; }
+    .t-item { margin: 10px 0 16px; padding-left: 14px; }
+    .t-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 6px var(--ring); position:absolute; left: 0; transform: translateX(-50%); }
+    .t-role { font-weight:700; }
+    .t-meta { font-size: 12px; color: var(--muted); }
+
+    /* Projects */
+    .cards { display:grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .p-card { border-radius: 16px; overflow: hidden; background: var(--card); border:1px solid rgba(255,255,255,.08); }
+    .p-thumb { height: 140px; background: radial-gradient(500px 300px at -10% 120%, rgba(91,140,255,.35), transparent),
+                                  radial-gradient(600px 360px at 120% -10%, rgba(34,197,94,.25), transparent),
+                                  linear-gradient(135deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); }
+    .p-body { padding: 14px; }
+    .p-title { margin: 0 0 4px; font-weight: 700; }
+
+    /* Controls */
+    .controls { display:flex; gap: 10px; flex-wrap:wrap; align-items:center; }
+    .control { background: var(--chip); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 8px 10px; display:flex; gap: 8px; }
+    input[type="search"], select { background: transparent; border: 0; outline: none; color: var(--text); font: inherit; }
+    input[type="search"]::placeholder { color: var(--muted); }
+
+    /* Footer */
+    .footer { color: var(--muted); font-size: 12px; text-align:center; margin-top: 20px; }
+
+    @media (max-width: 900px){
+      .hero { grid-template-columns: 1fr; }
+      .cards { grid-template-columns: 1fr; }
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+      .col-6, .col-8, .col-4 { grid-column: span 12; }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <nav class="nav">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">🏁</div>
+        <div>
+          <div id="navName" style="font-weight:800">HARSH DUBEY</div>
+          <div id="navRole" class="subtitle" style="font-size:12px;">BBA • Analytics, Finance & Strategy • Bengaluru, IN</div>
+        </div>
+      </div>
+      <div class="pill" title="Quick actions">
+        <button id="downloadBtn" class="btn ghost">Download PDF</button>
+        <button id="copyLinkBtn" class="btn ghost">Copy Link</button>
+      </div>
+      <div class="pill">
+        <span style="font-weight:600">Theme</span>
+        <button id="themeToggle" class="btn primary" style="padding:8px 12px; border-radius:10px;">Toggle</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="card">
+        <h1 class="title-xl" id="heroName">HARSH DUBEY</h1>
+        <div class="row">
+          <div class="chip" id="heroRole">BBA • Analytics, Finance & Strategy</div>
+          <div class="chip" id="heroLocation">Bengaluru, IN</div>
+          <a id="heroEmail" class="chip" href="mailto:harshdubey2505@gmail.com">harshdubey2505@gmail.com</a>
+          <a id="heroPhone" class="chip" href="#">+91 9935899771</a>
+          <a id="heroLinkedIn" class="chip" href="http://www.linkedin.com/in/harsh-dubey25" target="_blank" rel="noopener">LinkedIn</a>
+          <a id="heroGitHub" class="chip" href="https://github.com/your-handle" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <p class="subtitle" id="heroSummary" style="margin-top:12px; max-width:70ch">
+          BBA student at Christ University (CGPA 3.63/4) with internships across growth analytics, retail banking, and finance.
+          Led operations for BBA Club; CAPS peer trainer for 500+ students. Interested in consulting and data-driven strategy.
+        </p>
+        <div class="kpis" style="margin-top:14px">
+          <div class="kpi"><h3>Experience</h3><div class="num" id="kpiYears">2 yrs</div><div class="trend" id="kpiExpNote">Internships + clubs</div></div>
+          <div class="kpi"><h3>Projects</h3><div class="num" id="kpiProjects">4</div><div class="trend">Last year: <span id="kpiProjectsYear">2</span></div></div>
+          <div class="kpi"><h3>Skills</h3><div class="num" id="kpiSkills">12</div><div class="trend">Excel • Power BI • Research</div></div>
+          <div class="kpi"><h3>CGPA</h3><div class="num" id="kpiGpa">3.63/4</div><div class="trend">Christ University</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-title"><h2>Skill Profile</h2>
+          <div class="controls"><select id="skillChartMode"><option value="radar">Radar</option><option value="bar">Bar</option></select></div>
+        </div>
+        <canvas id="skillsChart" height="220" aria-label="Skills chart" role="img"></canvas>
+      </div>
+    </section>
+
+    <!-- FILTERS -->
+    <section class="card" style="margin-top:20px">
+      <div class="section-title">
+        <h2>Explore Projects</h2>
+        <div class="controls">
+          <div class="control"><input id="search" type="search" placeholder="Search projects by title, skills, outcomes" /></div>
+          <div class="control"><label>Sort
+            <select id="sort">
+              <option value="recent">Most recent</option>
+              <option value="impact">Highest impact</option>
+              <option value="name">A → Z</option>
+            </select></label>
+          </div>
+          <div class="control"><label>Tag
+            <select id="tag">
+              <option value="all">All</option>
+            </select></label>
+          </div>
+        </div>
+      </div>
+      <div class="cards" id="projects"></div>
+    </section>
+
+    <section class="grid" style="margin-top:20px">
+      <div class="card col-8">
+        <div class="section-title"><h2>Experience Timeline</h2></div>
+        <div class="timeline" id="timeline"></div>
+      </div>
+      <div class="card col-4">
+        <div class="section-title"><h2>Certifications</h2></div>
+        <ul id="certs" style="margin:0; padding-left:18px"></ul>
+        <div class="section-title" style="margin-top:14px"><h2>Downloadables</h2></div>
+        <div class="row">
+          <a id="resumePdf" class="btn primary" href="resume.pdf" download>Resume PDF</a>
+          <a id="portfolioLink" class="btn ghost" target="_blank" rel="noopener">Portfolio</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card col-12" style="margin-top:20px">
+      <div class="section-title"><h2>Education</h2></div>
+      <div id="education"></div>
+    </section>
+
+    <p class="footer">Built as a single-file dashboard. Edit the <strong>DATA</strong> object below to personalize. Keyboard: <kbd>/</kbd> focuses search, <kbd>t</kbd> toggles theme.</p>
+  </main>
+
+  <script>
+    // ======== DATA ========
+    const DATA = {
+      basics: {
+        name: "HARSH DUBEY",
+        role: "BBA • Analytics, Finance & Strategy",
+        location: "Bengaluru, IN",
+        email: "harshdubey2505@gmail.com",
+        phone: "+91 9935899771",
+        linkedin: "http://www.linkedin.com/in/harsh-dubey25",
+        github: "https://github.com/your-handle",
+        summary: "BBA student at Christ University (CGPA 3.63/4) with internships across growth analytics, retail banking, and finance. Led operations for BBA Club; CAPS peer trainer for 500+ students. Interested in consulting and data-driven strategy.",
+        resumePdf: "resume.pdf",
+        portfolio: "#"
+      },
+      stats: {
+        years: 2,
+        projects: 4,
+        projectsLastYear: 2,
+        skillsCount: 12,
+        gpa: 3.63
+      },
+      skills: [
+        { name: "Microsoft Excel", lvl: 9, cat: "Analytics" },
+        { name: "Power BI", lvl: 8, cat: "Analytics" },
+        { name: "Tableau", lvl: 7, cat: "Analytics" },
+        { name: "Financial Modeling", lvl: 7, cat: "Finance" },
+        { name: "Valuation", lvl: 6, cat: "Finance" },
+        { name: "Market Research", lvl: 8, cat: "Strategy" },
+        { name: "Strategic Thinking", lvl: 8, cat: "Soft" },
+        { name: "Problem Solving", lvl: 8, cat: "Soft" },
+        { name: "Communication", lvl: 8, cat: "Soft" },
+        { name: "Collaboration", lvl: 7, cat: "Soft" },
+        { name: "Leadership", lvl: 7, cat: "Soft" }
+      ],
+      projects: [
+        {
+          title: "EV Battery Chemistry Outlook",
+          when: "2025-04",
+          impact: 8,
+          tags: ["Research", "Power BI", "Finance"],
+          summary: "Strategic/market analysis of LFP, NMC, Solid-State, and Sodium-Ion chemistries with India feasibility.",
+          bullets: [
+            "Secondary research & simulation-style forecasting",
+            "Power BI model with ROI, breakeven and CAGR",
+            "Estimated India EV battery market to ₹2.57 Lakh Cr by 2030"
+          ],
+          link: "#"
+        }
+      ],
+      experience: [
+        {
+          role: "Growth Analytics Intern",
+          org: "Frost & Sullivan",
+          start: "2025-09",
+          end: "2025-12",
+          location: "Remote",
+          highlights: [
+            "Selected via multi-stage process",
+            "Market research, forecasting & growth strategy for consulting"
+          ]
+        },
+        {
+          role: "Retail Banking & Product Intern",
+          org: "Axis Bank",
+          start: "2025-04",
+          end: "2025-05",
+          location: "Lucknow, India",
+          highlights: [
+            "Analyzed behavior of 30M+ users across Axis Mobile & UPI",
+            "Benchmarked features vs. HDFC/ICICI/Kotak",
+            "Improved onboarding & post-recruitment processes for 200+ hires"
+          ]
+        },
+        {
+          role: "Finance Intern",
+          org: "Prasuta Ventures Ltd.",
+          start: "2024-09",
+          end: "2024-11",
+          location: "Bangalore, India",
+          highlights: [
+            "Secondary research & due diligence across 20+ sectors",
+            "Projection-based models to evaluate deal viability",
+            "Supported investment & recruitment analytics"
+          ]
+        },
+        {
+          role: "Social Media Intern",
+          org: "You're Wonderful Project",
+          start: "2020-08",
+          end: "2020-09",
+          location: "Lucknow, India",
+          highlights: [
+            "30+ original posts on youth mental health & motivation",
+            "25% engagement lift; 5,000+ organic reach in a month",
+            "Letter of Recommendation for high-impact content"
+          ]
+        }
+      ],
+      education: [
+        {
+          school: "Christ University",
+          program: "BBA",
+          start: "2023",
+          end: "2026",
+          details: ["CGPA: 3.63/4", "First Class with Distinction"]
+        },
+        {
+          school: "Delhi Public School",
+          program: "CBSE (Class XII) — Commerce",
+          start: "2022",
+          end: "2023",
+          details: ["91.2%"]
+        },
+        {
+          school: "Delhi Public School",
+          program: "CBSE (Class X) — Commerce",
+          start: "2020",
+          end: "2021",
+          details: ["90.8%"]
+        }
+      ],
+      certs: [
+        { name: "Higher Secondary Scholar (Top 10%)", issuer: "Delhi Public School", year: 2023 },
+        { name: "Top 3% in Department (Sem 4)", issuer: "Christ University", year: 2025 }
+      ]
+    };
+    // ======== END DATA ========
+
+    // Helpers
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+    const fmtDate = (ym) => {
+      if (!ym) return ""; if (ym === "present") return "Present";
+      const [y,m] = ym.split("-");
+      return `${new Date(Number(y), Number(m||1)-1).toLocaleString(undefined,{month:'short'})} ${y}`;
+    };
+
+    // Populate header & hero
+    const b = DATA.basics;
+    $('#navName').textContent = b.name; $('#navRole').textContent = `${b.role} • ${b.location}`;
+    $('#heroName').textContent = b.name;
+    $('#heroRole').textContent = b.role; $('#heroLocation').textContent = b.location;
+    $('#heroEmail').textContent = b.email; $('#heroEmail').href = `mailto:${b.email}`;
+    $('#heroPhone').textContent = b.phone;
+    $('#heroLinkedIn').href = b.linkedin; $('#heroGitHub').href = b.github;
+    $('#heroSummary').textContent = b.summary;
+    $('#resumePdf').href = b.resumePdf; $('#portfolioLink').href = b.portfolio;
+
+    // KPIs
+    $('#kpiYears').textContent = `${DATA.stats.years} yrs`;
+    $('#kpiProjects').textContent = DATA.stats.projects;
+    $('#kpiProjectsYear').textContent = DATA.stats.projectsLastYear;
+    $('#kpiSkills').textContent = DATA.stats.skillsCount;
+    $('#kpiGpa').textContent = `${DATA.stats.gpa}/4`;
+
+    // Certifications
+    $('#certs').innerHTML = DATA.certs.map(c => `<li><strong>${c.name}</strong> — ${c.issuer} (${c.year})</li>`).join('');
+
+    // Education
+    $('#education').innerHTML = DATA.education.map(e => `
+      <div class="card" style="margin:10px 0;"> 
+        <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:800">${e.school}</div>
+            <div class="subtitle">${e.program}</div>
+          </div>
+          <div class="subtitle">${e.start} — ${e.end}</div>
+        </div>
+        <ul style="margin: 8px 0 0; padding-left: 18px">${(e.details||[]).map(d=>`<li>${d}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+
+    // Experience timeline
+    const t = $('#timeline');
+    DATA.experience.forEach((x, i) => {
+      const el = document.createElement('div'); el.className = 't-item';
+      el.innerHTML = `
+        <div class="t-dot" style="top:${i*64}px"></div>
+        <div class="t-role">${x.role} · ${x.org}</div>
+        <div class="t-meta">${fmtDate(x.start)} — ${x.end === 'present' ? 'Present' : fmtDate(x.end)} • ${x.location}</div>
+        <ul style="margin: 6px 0 0; padding-left: 18px">${x.highlights.map(h=>`<li>${h}</li>`).join('')}</ul>
+      `;
+      t.appendChild(el);
+    });
+
+    // Skills chart
+    let skillsChart;
+    const renderSkillsChart = (mode='radar') => {
+      const ctx = document.getElementById('skillsChart');
+      const labels = DATA.skills.map(s=>s.name);
+      const data = DATA.skills.map(s=>s.lvl);
+      if (skillsChart) skillsChart.destroy();
+      const common = {
+        responsive: true,
+        scales: { r: { suggestedMin: 0, suggestedMax: 10, grid: { color: 'rgba(255,255,255,.1)' }, angleLines: { color:'rgba(255,255,255,.1)'} }, y: { suggestedMax: 10, ticks: { stepSize: 2 } }, x: {} },
+        plugins: { legend: { display: false }, tooltip: { enabled: true } },
+      };
+      if (mode === 'radar') {
+        skillsChart = new Chart(ctx, {
+          type: 'radar',
+          data: { labels, datasets: [{ label: 'Skill', data, fill: true, backgroundColor: 'rgba(91,140,255,.25)', borderColor: 'rgba(91,140,255,.9)', pointBackgroundColor: 'rgba(91,140,255,.9)'}] },
+          options: common
+        });
+      } else {
+        skillsChart = new Chart(ctx, {
+          type: 'bar',
+          data: { labels, datasets: [{ label: 'Skill', data, backgroundColor: labels.map(()=> 'rgba(91,140,255,.8)') }] },
+          options: {...common, scales: { y: { beginAtZero: true, suggestedMax: 10 }, x: { ticks: { autoSkip: false } } } }
+        });
+      }
+    };
+    renderSkillsChart('radar');
+    $('#skillChartMode').addEventListener('change', (e)=>renderSkillsChart(e.target.value));
+
+    // Project rendering + filters
+    const pr = $('#projects');
+    const tagSel = $('#tag');
+    const allTags = Array.from(new Set(DATA.projects.flatMap(p=>p.tags))).sort();
+    tagSel.innerHTML = '<option value="all">All</option>' + allTags.map(t=>`<option value="${t}">${t}</option>`).join('');
+
+    const renderProjects = () => {
+      const q = $('#search').value.trim().toLowerCase();
+      const tag = $('#tag').value;
+      const sort = $('#sort').value;
+      let items = [...DATA.projects];
+      if (q) items = items.filter(p => [p.title, p.summary, ...(p.tags||[]), ...(p.bullets||[])].join(' ').toLowerCase().includes(q));
+      if (tag !== 'all') items = items.filter(p => p.tags?.includes(tag));
+      items.sort((a,b)=> sort==='name' ? a.title.localeCompare(b.title) : sort==='impact' ? b.impact - a.impact : (b.when||'').localeCompare(a.when||''));
+      pr.innerHTML = items.map(p => `
+        <article class="p-card">
+          <div class="p-thumb"></div>
+          <div class="p-body">
+            <h3 class="p-title">${p.title}</h3>
+            <div class="subtitle">${new Date(p.when).toLocaleDateString(undefined, { year:'numeric', month:'short' })} • Impact ${p.impact}/10</div>
+            <p style="margin:8px 0">${p.summary}</p>
+            <div class="row">${(p.tags||[]).map(t=>`<span class="chip">${t}</span>`).join('')}</div>
+            <ul style="margin:10px 0 0; padding-left:18px">${(p.bullets||[]).map(b=>`<li>${b}</li>`).join('')}</ul>
+            ${p.link?`<div style="margin-top:10px"><a class="btn ghost" target="_blank" rel="noopener" href="${p.link}">View</a></div>`:''}
+          </div>
+        </article>
+      `).join('');
+    };
+
+    ['input','change'].forEach(ev=>$('#search').addEventListener(ev, renderProjects));
+    $('#sort').addEventListener('change', renderProjects);
+    $('#tag').addEventListener('change', renderProjects);
+    renderProjects();
+
+    // Theme toggle + persistence
+    const applyTheme = (t)=>{ document.documentElement.setAttribute('data-theme', t); localStorage.setItem('theme', t); };
+    const storedTheme = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: light)').matches? 'light' : 'dark');
+    applyTheme(storedTheme);
+    $('#themeToggle').addEventListener('click', ()=> applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light'));
+    document.addEventListener('keydown', (e)=>{ if(e.key=='/'){ e.preventDefault(); $('#search').focus(); } if(e.key==='t'){ $('#themeToggle').click(); }});
+
+    // Copy link
+    $('#copyLinkBtn').addEventListener('click', async ()=>{
+      try { await navigator.clipboard.writeText(location.href); $('#copyLinkBtn').textContent = 'Copied!'; setTimeout(()=>$('#copyLinkBtn').textContent='Copy Link', 1200);} catch(e){ alert('Copy failed'); }
+    });
+
+    // Download action
+    $('#downloadBtn').addEventListener('click', ()=>{ const href = DATA.basics.resumePdf; if(!href || href==='#'){ alert('Add your resumePdf link in the DATA object.'); return;} window.open(href, '_blank'); });
+  </script>
+</body>
+</html>
